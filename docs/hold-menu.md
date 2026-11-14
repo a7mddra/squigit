@@ -6,11 +6,12 @@ The first milestone is an opt-in GNOME 46 input diagnostic for Ubuntu 24.04
 Wayland. It installs a per-user Shell extension and sends reports to Squigit
 over the session D-Bus. It does not open or reposition the wheel.
 
-The exact gesture has not passed the Linux feasibility gate. Complete this
-manual check before implementing the tray integration, Windows/macOS backends,
-or KDE helper. If the required input events cannot be observed on Ubuntu 24.04
-with a per-user compositor helper, stop and revise the gesture or supported
-platform requirements. Modifier polling is insufficient evidence of success.
+The user's Ubuntu 24.04 Wayland run on 2026-11-14 failed the Linux feasibility
+gate for the current GNOME 46 helper APIs. The native shortcut fired and D-Bus
+reports arrived, but neither input observer received the gesture's events while
+a native Wayland or XWayland client had focus. Modifier polling is insufficient
+evidence of success. Stop before implementing tray integration, Windows/macOS backends,
+or the KDE helper and revise the input approach or gesture requirements.
 
 ## Intended interaction
 
@@ -38,13 +39,13 @@ behavior for a manually opened menu.
 
 ## Platform direction after the gate
 
-| Platform     | Planned integration                                                                       | Current state                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Windows      | Resident Rust keyboard hook, press/release state machine, pointer monitor/work-area query | Pending Ubuntu gate; Windows 10 manual validation planned                      |
-| macOS        | Native event tap for modifier transitions, permission handling, pointer/display query     | Pending Ubuntu gate; best effort, no macOS host available                      |
-| Ubuntu GNOME | Per-user Shell helper installed during onboarding; session D-Bus to resident Rust         | GNOME 46 diagnostic implemented; exact gesture blocked pending manual findings |
-| Fedora GNOME | Shell helper reviewed against each supported GNOME major                                  | Pending Ubuntu gate and Fedora installation                                    |
-| Fedora KDE   | Plasma 6 KWin helper/effect and session D-Bus                                             | Pending Ubuntu gate; ordinary shortcut registration alone is insufficient      |
+| Platform     | Planned integration                                                                       | Current state                                                             |
+| ------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Windows      | Resident Rust keyboard hook, press/release state machine, pointer monitor/work-area query | Pending Ubuntu gate; Windows 10 manual validation planned                 |
+| macOS        | Native event tap for modifier transitions, permission handling, pointer/display query     | Pending Ubuntu gate; best effort, no macOS host available                 |
+| Ubuntu GNOME | Per-user Shell helper installed during onboarding; session D-Bus to resident Rust         | GNOME 46 manual probe failed the exact-gesture gate with the current APIs |
+| Fedora GNOME | Shell helper reviewed against each supported GNOME major                                  | Pending Ubuntu gate and Fedora installation                               |
+| Fedora KDE   | Plasma 6 KWin helper/effect and session D-Bus                                             | Pending Ubuntu gate; ordinary shortcut registration alone is insufficient |
 
 Detect the distribution from `/etc/os-release`, then the running desktop and
 session. Ubuntu and Fedora are the distribution scope, but desktop/API versions
@@ -82,8 +83,8 @@ Clutter filter also cannot recover events already consumed by Mutter. See the
 [GNOME maintainer's explanation](https://discourse.gnome.org/t/how-to-bind-modifier-mousebutton-in-gjs/3743/2),
 [GNOME 46 input routing](https://github.com/GNOME/mutter/blob/gnome-46/src/core/events.c),
 and [Clutter filter dispatch](https://github.com/GNOME/mutter/blob/gnome-46/clutter/clutter/clutter-event.c).
-The expected result is incomplete event coverage while a native Wayland client
-has focus. The probe makes that limitation visible on the actual session.
+The user's native Wayland and XWayland client runs confirmed incomplete event
+coverage on the actual GNOME 46 session.
 
 `global.get_pointer()` exposes sampled modifier state and pointer position.
 Shell also provides monitor/work-area geometry. Sampling every 20 ms can miss a tap,
@@ -93,6 +94,47 @@ between samples. It must not drive the production recognizer.
 The prototype deliberately targets GNOME 46 only. Ubuntu 26 and Fedora need a
 fresh API review and explicit metadata update rather than disabling extension
 version checks or assuming their APIs match.
+
+### Recorded manual result: 2026-11-14
+
+The user supplied one run with `focus: "wayland-client"` throughout, followed by
+a second run that switched to `focus: "x11-client"` for the gesture. Their
+reports contained:
+
+| Observation                 | Result                                                                    |
+| --------------------------- | ------------------------------------------------------------------------- |
+| Extension and session D-Bus | `ready` and subsequent reports arrived                                    |
+| Native accelerator          | `accelerator_registered: true`; one `shortcut-pressed` report in each run |
+| Clutter filter registration | `event_filter_registered: true`                                           |
+| Release notification API    | `release_notifications: false`                                            |
+| Observed key/button events  | Both `filter` and `stage` counts remained zero                            |
+| Sampled modifiers           | Shift down, Super down, Super up with Shift held, then Shift up           |
+| Pointer/work-area query     | Both monitors reported distinct pointer and work-area geometry            |
+
+The native shortcut press was reported at sequence 17. Samples 18 and 19
+showed Super change from held to released while Shift remained held; sample 20
+showed Shift released. Those samples demonstrate access to current modifier
+state, not delivery of the corresponding release events. There were no
+`input` or `gesture` reports in either supplied run. The XWayland-focused run
+likewise reported the native shortcut at sequence 33, followed by sampled
+Super down/up at sequences 34/35 and Shift up at sequence 36, with both event
+observer counts still zero. Mouse-button samples also changed without any
+corresponding observed button events.
+
+Monitor 1 reported a work area of `(0, 32, 1280, 992)` and monitor 0 reported
+`(1280, 471, 1366, 768)`. Compositor pointer/display lookup worked in both runs;
+actual wheel placement, mixed scaling, and keyboard focus remain unvalidated.
+
+This result validates the OS-shortcut-to-helper-to-Squigit signal path and
+rejects using these GNOME 46 event observers for the exact gesture. It does
+not establish that every possible GNOME integration is impossible. A different
+input mechanism needs its own API review and feasibility check. Treating the
+sampled modifier transitions as a production solution would leave fast taps,
+left/right distinction, and additional-key cancellation unresolved.
+
+The remaining manual steps below are available for reproduction and comparison
+with Shell UI. Repeating the same client-focused run is not required to record
+this failure.
 
 ## Manual validation on Ubuntu 24.04 Wayland
 
