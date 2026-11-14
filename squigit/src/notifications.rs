@@ -38,6 +38,24 @@ pub fn saved(path: PathBuf, sounds: Player) {
     });
 }
 
+pub fn shortcut_unavailable(message: &str, sounds: Player) {
+    let mut notification = Notification::new();
+    notification
+        .summary("Global shortcut needs setup")
+        .body(message);
+    #[cfg(target_os = "linux")]
+    notification
+        .appname("Squigit")
+        .hint(notify_rust::Hint::SuppressSound(true))
+        .hint(notify_rust::Hint::DesktopEntry("squigit".into()));
+    #[cfg(windows)]
+    notification.app_id(APP_ID);
+    match notification.show() {
+        Ok(_) => sounds.play(Sound::Alert),
+        Err(error) => eprintln!("[squigit] Shortcut notification failed: {error}"),
+    }
+}
+
 pub fn missing_image_hosting_key(settings: rune::AppHandle<crate::settings::App>, sounds: Player) {
     image_search_error(
         "Set up your selected provider in Image hosting to use Circle to Search, Ask Google, and online QR scanning.".into(),

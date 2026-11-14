@@ -33,6 +33,7 @@ fn debug_inner(repo_root: &Path) -> Result<()> {
         ocr.display()
     );
     crate::qt::debug(repo_root).map_err(anyhow::Error::msg)?;
+    build_input(repo_root, false)?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run_command(
         Command::new(cargo)
@@ -49,6 +50,7 @@ fn app_inner(repo_root: &Path) -> Result<()> {
         repo_root.join("native/qt/_internal").is_dir(),
         "The staged Qt runtime is missing; run cargo xtask stage-qt first"
     );
+    build_input(repo_root, true)?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run_command(
         Command::new(cargo)
@@ -97,6 +99,10 @@ fn copy_app_files(repo_root: &Path, destination: &Path) -> Result<()> {
     #[cfg(target_os = "linux")]
     {
         fs::copy(
+            repo_root.join("target/release/squigit-input"),
+            destination.join("_internal/squigit-input"),
+        )?;
+        fs::copy(
             repo_root.join("squigit/squigit.desktop"),
             destination.join("squigit.desktop"),
         )?;
@@ -110,6 +116,22 @@ fn copy_app_files(repo_root: &Path, destination: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn build_input(repo_root: &Path, release: bool) -> Result<()> {
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    command.args(["build", "-p", "squigit-input", "--features", "daemon"]);
+    if release {
+        command.arg("--release");
+    }
+    run_command(
+        command.current_dir(repo_root),
+        "cargo build -p squigit-input --features daemon",
+    )
 }
 
 pub fn host_target_triple() -> Result<String> {

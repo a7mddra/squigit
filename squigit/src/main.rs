@@ -39,11 +39,11 @@ fn run() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
         Some("--help" | "-h") => {
-            println!("Squigit\n\nUsage: squigit [OPTION]\n\nNo options: start the tray and persistent Qt menu, initially hidden.\n  --configuration     Open the Rune settings window\n  --about             Open About Squigit\n  --shortcut-probe    GNOME Wayland feasibility probe: install, listen, status, remove\n  --version           Print the application version");
+            println!("Squigit\n\nUsage: squigit [OPTION]\n\nNo options: start the tray and persistent Qt menu, initially hidden.\n  --configuration     Open the Rune settings window\n  --about             Open About Squigit\n  --shortcut-setup    Linux shortcut helpers: install, status, remove\n  --version           Print the application version");
             return Ok(ExitCode::SUCCESS);
         }
-        Some("--shortcut-probe") => {
-            shortcuts::probe(&args[1..])?;
+        Some("--shortcut-setup") => {
+            shortcuts::setup(&args[1..])?;
             return Ok(ExitCode::SUCCESS);
         }
         _ => {}
@@ -127,6 +127,8 @@ fn run() -> Result<ExitCode> {
             }
         },
     )?;
+    let shortcuts = shortcuts::Service::start(qt.handle(), sounds.clone());
+    let enable_shortcut = shortcuts.enabler();
     let (about, _) = app.window(WindowSpec::from_app(
         "about",
         about::app().windowless().release_gpu_when_closed(),
@@ -141,6 +143,7 @@ fn run() -> Result<ExitCode> {
     .menu(vec![
         TrayItem::action("show-menu", "Show menu"),
         TrayItem::action("hide-menu", "Hide menu"),
+        TrayItem::action("enable-shortcut", "Enable shortcut"),
         TrayItem::action("savepath", "Open savepath"),
         TrayItem::action("configuration", "Configuration"),
         TrayItem::action("about", "About"),
@@ -171,6 +174,7 @@ fn run() -> Result<ExitCode> {
                     }
                 });
             }
+            "enable-shortcut" => enable_shortcut(),
             "configuration" => settings.open(),
             "about" => about.open(),
             "quit" => settings.quit(),
@@ -180,6 +184,7 @@ fn run() -> Result<ExitCode> {
     image_search::check_configuration(data, app.handle(), sounds);
     app.run();
     drop(tray);
+    drop(shortcuts);
     qt.shutdown();
     Ok(ExitCode::SUCCESS)
 }

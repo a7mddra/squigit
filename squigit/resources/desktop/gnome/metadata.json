@@ -1,8 +1,0 @@
-{
-  "uuid": "squigit-shortcut-probe@io.github.a7mddra.squigit",
-  "name": "Squigit Shortcut Probe",
-  "description": "Per-user hold gesture feasibility probe. Observes input only while Squigit's diagnostic listener runs.",
-  "shell-version": ["46"],
-  "version": 1,
-  "url": "https://github.com/a7mddra/squigit"
-}

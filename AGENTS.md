@@ -13,6 +13,7 @@ adhere to.
 squigit/
 ├── squigit/              # Rust application, tray, Rune windows, icons
 ├── crates/
+│   ├── squigit-input/    # Shared gesture recognizer and private Linux input service
 │   ├── squigit-qt/       # Rust Qt process wrapper and capture sandbox
 │   └── squigit-ocr/      # Rust OCR runner, embedded runtime and model manager
 ├── native/
@@ -322,6 +323,27 @@ Other capture contracts:
   not overlap the petals. Arrow keys and Tab cycle petals while the menu is
   focused, with Shift+Tab reversing and Enter or Space activating. Play the
   bundled tick only after a stable change to a different highlighted petal.
+
+- `show_held_menu` and `hide_held_menu` are Rust-to-Qt JSON commands alongside
+  `show_menu` and `hide_menu`. Hold Left Shift and tap Left Win/Super (Left
+  Command on macOS) within 300 ms. Additional keys or buttons during arming
+  cancel recognition. Shift release hides only a shortcut-owned wheel and must
+  not cancel an action already launched from it. Retained Shift does not reverse
+  Tab while held; manual menus retain Shift+Tab. Pointer placement clamps the
+  wheel to the current display's work area on every invocation.
+
+- `squigit/src/shortcuts/{linux,windows,macos}` own platform integration.
+  `crates/squigit-input` owns the shared recognizer and private Linux service.
+  Linux setup targets Ubuntu/Fedora with GNOME/Plasma Wayland or X11. The
+  root-owned system service reads input without grabs or injection, authenticates
+  clients through peer credentials and logind, and observes only active unlocked
+  local sessions with connected Squigit clients. Its fixed versioned local
+  protocol contains actions and heartbeats, never keystrokes or typed text.
+  GNOME/Plasma user helpers position `Squigit Wheel` and its label. Linux setup
+  requires administrator authorization; the main app remains unprivileged.
+  Debug/release xtasks build the helper separately and releases package it under
+  `_internal`. Windows hooks and the macOS passive event tap use the same gesture
+  recognizer. macOS observes permission, secure-input, and session changes.
 
 - Exit codes of direct capture: `0` success, `2` cancelled, `1` failure or
   unexpected runtime exit.

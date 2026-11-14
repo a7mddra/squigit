@@ -4,7 +4,8 @@ import QtQuick.Window
 Window {
     id: window
 
-    readonly property int diameter: menuConfig.diameter
+    property int diameter: menuConfig.diameter
+    property bool heldMode: false
     readonly property real circleAlpha: menuConfig["circle-opacity"]
     readonly property real buttonAlpha: menuConfig["button-opacity"]
     readonly property real hoverAlpha: menuConfig["hover-opacity"]
@@ -69,7 +70,7 @@ Window {
     maximumWidth: width
     minimumHeight: height
     maximumHeight: height
-    title: "Squigit"
+    title: "Squigit Wheel"
     visible: false
     onClosing: function(close) {
         close.accepted = false
@@ -86,7 +87,6 @@ Window {
             openingProgress = 0.7
             wheel.forceActiveFocus()
         } else {
-            tickDelay.stop()
             hoverClear.stop()
             hoveredIndex = -1
             keyboardIndex = -1
@@ -127,7 +127,7 @@ Window {
         objectName: "hoverBadge"
         readonly property real uiScale: window.diameter / 1000
         transientParent: window
-        title: "Squigit"
+        title: "Squigit Wheel Label"
         flags: Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint
                | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
         color: "transparent"
@@ -185,6 +185,11 @@ Window {
 
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
+            if (event.key === Qt.Key_Escape) {
+                event.accepted = true
+                menuActions.hide()
+                return
+            }
             if (!window.active || (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)))
                 return
             let step = 0
@@ -195,12 +200,21 @@ Window {
                 break
             case Qt.Key_Left:
             case Qt.Key_Up:
-            case Qt.Key_Backtab:
                 step = -1
                 break
-            case Qt.Key_Tab:
-                step = event.modifiers & Qt.ShiftModifier ? -1 : 1
+            case Qt.Key_Backtab:
+                step = window.heldMode ? 1 : -1
                 break
+            case Qt.Key_Tab:
+                step = !window.heldMode && (event.modifiers & Qt.ShiftModifier) ? -1 : 1
+                break
+            case Qt.Key_Return:
+            case Qt.Key_Enter:
+            case Qt.Key_Space:
+                event.accepted = true
+                const button = petals.itemAt(window.highlightedIndex)
+                if (button) button.activated()
+                return
             default:
                 return
             }

@@ -1,0 +1,8 @@
+{
+  "uuid": "squigit@io.github.a7mddra.squigit",
+  "name": "Squigit",
+  "description": "Places the Squigit wheel beside the pointer.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "version": 1,
+  "url": "https://github.com/a7mddra/squigit"
+}

@@ -1,0 +1,19 @@
+[package]
+name = "squigit-input"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+daemon = ["dep:anyhow", "dep:evdev", "dep:libc", "dep:udev", "dep:zbus"]
+
+[[bin]]
+name = "squigit-input"
+path = "src/main.rs"
+required-features = ["daemon"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+anyhow = { version = "1", optional = true }
+evdev = { version = "0.13", optional = true }
+libc = { version = "0.2", optional = true }
+udev = { version = "0.9", optional = true }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "tokio"], optional = true }

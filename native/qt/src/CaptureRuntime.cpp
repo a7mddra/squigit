@@ -183,6 +183,10 @@ void CaptureRuntime::acceptMessage(const QByteArray &line) {
   const auto type = message["type"].toString();
   if (type == "show_menu") {
     showMenu();
+  } else if (type == "show_held_menu") {
+    showMenu(true);
+  } else if (type == "hide_held_menu") {
+    m_menu->hideHeld();
   } else if (type == "hide_menu") {
     m_menu->hide();
   } else if (type == "shutdown") {
@@ -205,10 +209,10 @@ void CaptureRuntime::shutdown() {
   QCoreApplication::exit(0);
 }
 
-void CaptureRuntime::showMenu() {
+void CaptureRuntime::showMenu(bool held) {
   ++m_generation;
   finishCapture("cancelled");
-  m_menu->show();
+  m_menu->show(held);
 }
 
 void CaptureRuntime::startAction(const QString &name) {

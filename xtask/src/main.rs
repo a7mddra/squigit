@@ -163,6 +163,8 @@ fn doctor(root: &Path) -> Result<(), String> {
         .args(["check", "--workspace", "--manifest-path"])
         .arg(&manifest)
         .current_dir(root);
+    #[cfg(target_os = "linux")]
+    cargo.args(["--features", "squigit-input/daemon"]);
     run_command(
         &mut cargo,
         &format!(

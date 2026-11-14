@@ -4,6 +4,7 @@
 #include "WindowEffects.h"
 
 #include <QCursor>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -13,6 +14,10 @@
 #include <QVariantMap>
 #include <algorithm>
 #include <iostream>
+
+#ifdef Q_OS_WIN
+#include <qt_windows.h>
+#endif
 
 RadialMenu::RadialMenu(QQmlApplicationEngine *engine, QObject *parent)
     : QObject(parent) {
@@ -41,6 +46,7 @@ RadialMenu::RadialMenu(QQmlApplicationEngine *engine, QObject *parent)
     return;
   }
   m_window->QObject::setParent(this);
+  m_window->installEventFilter(this);
   m_window->create();
   disableWindowAnimations(m_window);
   m_badge = m_window->findChild<QQuickWindow *>(QStringLiteral("hoverBadge"));
@@ -55,27 +61,60 @@ RadialMenu::RadialMenu(QQmlApplicationEngine *engine, QObject *parent)
   m_window->setMask(outer.subtracted(QRegion(hole, QRegion::Ellipse)));
 }
 
-void RadialMenu::show() {
+void RadialMenu::show(bool held) {
   if (!m_window)
     return;
   auto *screen = QGuiApplication::screenAt(QCursor::pos());
   if (!screen)
     screen = QGuiApplication::primaryScreen();
-  if (screen && (!m_positioned || m_window->screen() != screen ||
-                 !screen->availableGeometry().intersects(m_window->geometry()))) {
+  m_held = held;
+  m_window->setProperty("heldMode", held);
+  if (screen) {
+    const auto area = screen->availableGeometry();
+    const int diameter = std::min(400, std::max(96, std::min(area.width(), area.height()) - 64));
+    m_window->setProperty("diameter", diameter);
     m_window->setScreen(screen);
-    m_window->setPosition(screen->availableGeometry().center() -
-                         QPoint(m_window->width() / 2, m_window->height() / 2));
-    m_positioned = true;
+    const auto pointer = QCursor::pos();
+    const int x = std::clamp(pointer.x() - m_window->width() / 2, area.left(), std::max(area.left(), area.right() - m_window->width() + 1));
+    const int y = std::clamp(pointer.y() - m_window->height() / 2, area.top(), std::max(area.top(), area.bottom() - m_window->height() + 1));
+    m_window->setPosition(x, y);
+    const QPointF center(m_window->width() / 2.0, m_window->height() / 2.0);
+    const qreal radius = diameter * RadialGeometry::HoleRadius / RadialGeometry::Size - 1;
+    const QRect hole = QRectF(center.x() - radius, center.y() - radius, radius * 2, radius * 2).toRect();
+    const QRegion outer(QRect(11, 11, diameter + 2, diameter + 2), QRegion::Ellipse);
+    m_window->setMask(outer.subtracted(QRegion(hole, QRegion::Ellipse)));
   }
   m_window->show();
   m_window->raise();
   m_window->requestActivate();
+#ifdef Q_OS_WIN
+  const auto window = reinterpret_cast<HWND>(m_window->winId());
+  const DWORD foreground = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+  const DWORD current = GetCurrentThreadId();
+  const bool attached = foreground != 0 && foreground != current && AttachThreadInput(current, foreground, TRUE);
+  BringWindowToTop(window);
+  SetForegroundWindow(window);
+  if (attached)
+    AttachThreadInput(current, foreground, FALSE);
+#endif
+}
+
+void RadialMenu::hideHeld() {
+  if (m_held)
+    hide();
+}
+
+bool RadialMenu::eventFilter(QObject *object, QEvent *event) {
+  if (object == m_window && event->type() == QEvent::WindowDeactivate && m_held)
+    hide();
+  return QObject::eventFilter(object, event);
 }
 
 void RadialMenu::hide() {
   if (!m_window)
     return;
+  m_held = false;
+  m_window->setProperty("heldMode", false);
   if (m_badge) {
     m_badge->setOpacity(0);
     m_badge->hide();

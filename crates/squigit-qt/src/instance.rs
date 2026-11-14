@@ -72,6 +72,14 @@ impl Handle {
         self.command("hide_menu")
     }
 
+    pub fn show_held_menu(&self) -> Result<()> {
+        self.command("show_held_menu")
+    }
+
+    pub fn hide_held_menu(&self) -> Result<()> {
+        self.command("hide_held_menu")
+    }
+
     pub fn shutdown(&self) -> Result<()> {
         if self.inner.stopping.swap(true, Ordering::AcqRel) {
             return Ok(());

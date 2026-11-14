@@ -1,0 +1,12 @@
+{
+  "KPlugin": {
+    "Id": "squigit",
+    "Name": "Squigit",
+    "Description": "Places the Squigit wheel beside the pointer",
+    "Version": "1.0",
+    "License": "MIT"
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js",
+  "KPackageStructure": "KWin/Script"
+}

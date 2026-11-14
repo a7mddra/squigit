@@ -28,7 +28,7 @@ private:
     QList<QQuickWindow *> windows;
     QList<CaptureEngine *> controllers;
   };
-  void showMenu();
+  void showMenu(bool held = false);
   void startAction(const QString &name);
   void beginCapture(const CaptureAction &action, quint64 generation);
   void finishCapture(const QString &status, const QString &detail = {},
