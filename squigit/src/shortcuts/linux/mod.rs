@@ -1,4 +1,5 @@
 mod desktop;
+pub(super) mod permission;
 pub(super) mod setup;
 
 use super::{Control, Event};

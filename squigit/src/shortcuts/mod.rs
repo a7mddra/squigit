@@ -112,3 +112,8 @@ pub fn setup(arguments: &[String]) -> anyhow::Result<()> {
         anyhow::bail!("Use Enable shortcut in the tray to enable the global shortcut")
     }
 }
+
+#[cfg(target_os = "linux")]
+pub fn permission(arguments: &[String]) -> anyhow::Result<std::process::ExitCode> {
+    linux::permission::run(arguments)
+}

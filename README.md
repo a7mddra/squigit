@@ -16,6 +16,8 @@ Rust and Qt stay resident; the radial menu starts hidden, and actions switch UI 
 
 Hold Left Shift, tap and release Left Win/Super (Left Command on macOS), and keep holding Shift to show the wheel near the pointer. Releasing Shift hides it. Arrow keys and Tab navigate while held; click, Enter, or Space activates a petal. Linux uses a private system input helper and per-user GNOME/Plasma placement helpers; first launch requests administrator setup and GNOME may require logout/login. The tray's Enable shortcut retries setup. `--shortcut-setup install|status|remove` manages the Linux helpers. Windows and macOS use native event listeners; macOS requires Input Monitoring permission.
 
+Linux setup first explains the shortcut and the helper's input access in a Squigit window, with Install/Update shortcut and Not now actions. Removal has a separate confirmation. Polkit uses Squigit-specific install/update and removal messages once its policy is installed. A fresh portable installation must first authorize the named `squigit-shortcut-setup` program through Polkit's generic prompt; this installs the policy for future requests. Installing the bundled policies before first launch also enables the specific message for the initial setup.
+
 Snapshot and Ask Google share one annotation editor after region selection. Draw on the full frozen display; moving or resizing the crop changes only the final exported area. Drag the crop border to move it and its handles to resize it. The dark dock provides Select (V), Brush (B), Eraser (E), Shapes (R), Counter (C), Text (T), Blur (X), and Highlighter (H). Right-click a dock tool for its variants or formatting. Shapes include rectangles, arrows, lines, circles, and solid shapes; the eraser offers brush erasing, whole-object erasing, and Clear all. Highlighter also offers a translucent solid rectangle. Tool variant menus mark the current choice with a check and highlighted row. The counter icon shows the next number; deleting or cutting counters renumbers those remaining, and pasted counters receive new numbers at the end. Brush smoothing is fixed at 12% while drawing and 50% on release; blur and highlighter use raw input.
 
 Use Select (V) to select annotations, Ctrl-click to add or remove objects, and drag selected objects to move the group. Drawing tools draw over existing objects without moving them. Selection handles resize and rotate objects or groups. Newly drawn shapes and text boxes show handles immediately; their tools can resize or rotate the current object while clicks elsewhere create a new one. Rotation uses the standard four-arrow cursor, and resize handles use the same cursors as the crop box. Brush-style tools hide the system pointer on hover and show only the size outline. Lines and arrows have two endpoint handles; rectangles have inner corner-radius handles. Double-click text to edit it. Backspace deletes selected objects; Ctrl+C, Ctrl+X, and Ctrl+V copy, cut, and paste annotation objects. Right-click selected objects for Delete, Copy, Cut, and Format; right-click blank space with Select active for Paste and Select all. Ctrl+A selects all annotation objects and switches to Select when a text editor is not focused. Format opens a floating color spectrum, hue slider, hex field, and tool-size slider. Solid shapes and groups omit the size slider; choosing a color recolors the entire selection. Text boxes and the Ask Google composer share a text context menu, with Format added for annotation text.
@@ -66,7 +68,7 @@ Linux key reveal needs a running desktop Secret Service and Polkit agent, plus S
 sudo sh squigit/resources/polkit/install-policy.sh
 ```
 
-Packaged Linux releases include the same installer at `polkit/install-policy.sh` beside the executable. Installation copies only Squigit's reveal policy to `/usr/share/polkit-1/actions/org.squigit.policy`.
+Packaged Linux releases include the same installer at `polkit/install-policy.sh` beside the executable. It installs Squigit's reveal and shortcut policies under `/usr/share/polkit-1/actions`, plus the root-owned `/usr/local/libexec/squigit-shortcut-setup` installer. Shortcut setup separately installs the input service; removing the shortcut preserves the API-key reveal policy.
 
 ## Layout
 
@@ -106,7 +108,7 @@ binaries/<host-triple>/
 ├── squigit
 ├── squigit.desktop        Linux desktop entry
 ├── squigit.png
-├── polkit/                 Linux reveal policy and installer
+├── polkit/                 Linux authentication policies and shortcut installer
 └── _internal/
     └── qt/                Qt deployment output, including squigit-qt
 ```

@@ -108,7 +108,12 @@ fn copy_app_files(repo_root: &Path, destination: &Path) -> Result<()> {
         )?;
         let policy = destination.join("polkit");
         fs::create_dir_all(&policy)?;
-        for name in ["org.squigit.policy", "install-policy.sh"] {
+        for name in [
+            "org.squigit.policy",
+            "org.squigit.shortcuts.policy",
+            "squigit-shortcut-setup",
+            "install-policy.sh",
+        ] {
             fs::copy(
                 repo_root.join("squigit/resources/polkit").join(name),
                 policy.join(name),

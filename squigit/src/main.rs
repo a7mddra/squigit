@@ -46,6 +46,8 @@ fn run() -> Result<ExitCode> {
             shortcuts::setup(&args[1..])?;
             return Ok(ExitCode::SUCCESS);
         }
+        #[cfg(target_os = "linux")]
+        Some("--shortcut-permission") => return shortcuts::permission(&args[1..]),
         _ => {}
     }
 

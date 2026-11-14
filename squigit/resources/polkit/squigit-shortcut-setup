@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if [ "$(id -u)" -ne 0 ]; then
+    printf '%s\n' 'Administrator authorization is required to set up the Squigit shortcut.' >&2
+    exit 1
+fi
+
+if [ "$#" -eq 1 ] && [ "$1" = remove ]; then
+    systemctl disable --now squigit-input.service
+    rm -f /etc/systemd/system/squigit-input.service /usr/local/libexec/squigit-input
+    systemctl daemon-reload
+    rm -f /usr/local/libexec/squigit-shortcut-setup /usr/share/polkit-1/actions/org.squigit.shortcuts.policy
+    exit 0
+fi
+
+[ "$#" -eq 2 ] && [ "$1" = install ] || exit 1
+payload=$2
+for name in squigit-input squigit-input.service squigit-shortcut-setup org.squigit.shortcuts.policy; do
+    [ -f "$payload/$name" ] || exit 1
+done
+
+install -d -m 0755 /usr/local/libexec
+for name in squigit-input squigit-shortcut-setup; do
+    install -o root -g root -m 0755 "$payload/$name" "/usr/local/libexec/.$name.new"
+    mv -f "/usr/local/libexec/.$name.new" "/usr/local/libexec/$name"
+done
+install -o root -g root -m 0644 "$payload/squigit-input.service" /etc/systemd/system/squigit-input.service
+install -o root -g root -m 0644 "$payload/org.squigit.shortcuts.policy" /usr/share/polkit-1/actions/org.squigit.shortcuts.policy
+if command -v restorecon >/dev/null 2>&1; then
+    restorecon /usr/local/libexec/squigit-input /usr/local/libexec/squigit-shortcut-setup \
+        /etc/systemd/system/squigit-input.service /usr/share/polkit-1/actions/org.squigit.shortcuts.policy
+fi
+systemctl daemon-reload
+systemctl enable squigit-input.service
+systemctl restart squigit-input.service

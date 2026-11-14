@@ -341,6 +341,9 @@ Other capture contracts:
   protocol contains actions and heartbeats, never keystrokes or typed text.
   GNOME/Plasma user helpers position `Squigit Wheel` and its label. Linux setup
   requires administrator authorization; the main app remains unprivileged.
+  Explain input access in Squigit before requesting authorization. Polkit
+  shortcut actions bind to the root-owned `squigit-shortcut-setup` installer;
+  portable first setup uses the named installer to bootstrap those actions.
   Debug/release xtasks build the helper separately and releases package it under
   `_internal`. Windows hooks and the macOS passive event tap use the same gesture
   recognizer. macOS observes permission, secure-input, and session changes.

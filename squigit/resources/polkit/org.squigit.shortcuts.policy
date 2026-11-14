@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN" "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Squigit</vendor>
+  <vendor_url>https://squigit.org</vendor_url>
+  <icon_name>squigit</icon_name>
+  <action id="org.squigit.shortcuts.install">
+    <description>Install or update the Squigit shortcut</description>
+    <message>Authentication is required to install or update Squigit's global shortcut helper.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/squigit-shortcut-setup</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install</annotate>
+  </action>
+  <action id="org.squigit.shortcuts.remove">
+    <description>Remove the Squigit shortcut</description>
+    <message>Authentication is required to remove Squigit's global shortcut helper.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/squigit-shortcut-setup</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove</annotate>
+  </action>
+</policyconfig>
