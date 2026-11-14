@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 
-use rune::{col, icon, row, text, El, ScrollSpec, TextStyle, Waker};
+use rune::{col, icon, row, text, El, ScrollSpec, TextStyle, Tx, Waker};
 use rune_kit::{Button, ControlSize, Kit, Menu, MenuItem, Switch};
 use squigit_ocr::models::OCR_MODELS;
 
@@ -26,6 +26,8 @@ enum Outcome {
 }
 
 pub(super) struct General {
+    #[cfg(target_os = "linux")]
+    pub(super) shortcut: super::shortcut::Shortcut,
     config: GeneralConfig,
     startup: bool,
     bytes: Option<u64>,
@@ -41,6 +43,8 @@ impl General {
     pub(super) fn new() -> Self {
         let (sender, receiver) = mpsc::channel();
         Self {
+            #[cfg(target_os = "linux")]
+            shortcut: super::shortcut::Shortcut::new(),
             config: GeneralConfig::default(),
             startup: false,
             bytes: None,
@@ -54,6 +58,8 @@ impl General {
     }
 
     pub(super) fn setup(&mut self, waker: Waker) {
+        #[cfg(target_os = "linux")]
+        self.shortcut.setup(waker.clone());
         self.waker = Some(waker);
         self.refresh();
     }
@@ -118,7 +124,7 @@ impl General {
         });
     }
 
-    pub(super) fn poll(&mut self) -> bool {
+    pub(super) fn poll(&mut self, _tx: &mut Tx, _active: bool) -> bool {
         let mut changed = false;
         while let Ok(outcome) = self.receiver.try_recv() {
             let task = self.busy.take();
@@ -163,6 +169,10 @@ impl General {
         if self.refresh_pending && self.busy.is_none() {
             self.refresh();
             changed = true;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            changed |= self.shortcut.poll(_tx, _active);
         }
         changed
     }
@@ -261,6 +271,21 @@ pub(super) fn page(s: &App, k: &Kit, layer: &mut Vec<El>, hair: f32) -> El {
             clear,
         ),
     ];
+    #[cfg(target_os = "linux")]
+    let rows = {
+        let mut rows = rows;
+        rows.insert(
+            3,
+            setting(
+                k,
+                "global-shortcut",
+                "Global shortcut",
+                "Hold Left Shift and tap Left Super",
+                g.shortcut.control(k),
+            ),
+        );
+        rows
+    };
     let mut body = col()
         .key("general")
         .w_full()
@@ -280,6 +305,16 @@ pub(super) fn page(s: &App, k: &Kit, layer: &mut Vec<El>, hair: f32) -> El {
     for error in [&g.error, &s.error].into_iter().flatten() {
         body = body.child(
             text(error.clone())
+                .role("alert")
+                .font(k.ty.small)
+                .color(k.c.danger.fg),
+        );
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(error) = &g.shortcut.error {
+        body = body.child(
+            text(error.clone())
+                .wrap()
                 .role("alert")
                 .font(k.ty.small)
                 .color(k.c.danger.fg),

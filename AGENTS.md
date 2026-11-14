@@ -344,6 +344,8 @@ Other capture contracts:
   Explain input access in Squigit before requesting authorization. Polkit
   shortcut actions bind to the root-owned `squigit-shortcut-setup` installer;
   portable first setup uses the named installer to bootstrap those actions.
+  Linux General settings owns Enable shortcut and shows the resident helper's
+  live connection state through session D-Bus; other platforms omit this row.
   Debug/release xtasks build the helper separately and releases package it under
   `_internal`. Windows hooks and the macOS passive event tap use the same gesture
   recognizer. macOS observes permission, secure-input, and session changes.

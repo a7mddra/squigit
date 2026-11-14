@@ -1,5 +1,6 @@
 mod desktop;
 pub(super) mod permission;
+pub(super) mod settings;
 pub(super) mod setup;
 
 use super::{Control, Event};
@@ -25,6 +26,7 @@ pub(super) fn run(control: &Control, events: &Sender<Event>) -> Result<()> {
         match listen(control, events, &desktop) {
             Ok(()) => return Ok(()),
             Err(error) => {
+                control.set_status(settings::Status::Disconnected);
                 let _ = events.send(Event::Action(Action::Hide));
                 if !reported {
                     let _ = events.send(Event::Unavailable(format!("{error:#}")));
@@ -43,8 +45,9 @@ pub(super) fn run(control: &Control, events: &Sender<Event>) -> Result<()> {
 }
 
 fn listen(control: &Control, events: &Sender<Event>, desktop: &desktop::Desktop) -> Result<()> {
-    let metadata = std::fs::symlink_metadata(SOCKET)
-        .context("The Squigit input service is not running; use Enable shortcut in the tray")?;
+    let metadata = std::fs::symlink_metadata(SOCKET).context(
+        "The Squigit input service is not running; use Enable shortcut in General settings",
+    )?;
     ensure!(
         metadata.file_type().is_socket() && metadata.uid() == 0,
         "The input service socket is not trusted"
@@ -72,9 +75,15 @@ fn listen(control: &Control, events: &Sender<Event>, desktop: &desktop::Desktop)
         match line.trim_end() {
             "ready" => {
                 available = true;
+                control.set_status(if placement_ready {
+                    settings::Status::Connected
+                } else {
+                    settings::Status::Disconnected
+                });
             }
             "suspended" => {
                 available = false;
+                control.set_status(settings::Status::Suspended);
                 let _ = events.send(Event::Action(Action::Hide));
             }
             "show" if available && placement_ready => {
@@ -87,6 +96,11 @@ fn listen(control: &Control, events: &Sender<Event>, desktop: &desktop::Desktop)
                 ticks += 1;
                 if available && ticks % 10 == 0 {
                     placement_ready = desktop.ready().unwrap_or(false);
+                    control.set_status(if placement_ready {
+                        settings::Status::Connected
+                    } else {
+                        settings::Status::Disconnected
+                    });
                     if !placement_ready {
                         events.send(Event::Action(Action::Hide))?;
                     }

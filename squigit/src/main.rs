@@ -130,7 +130,6 @@ fn run() -> Result<ExitCode> {
         },
     )?;
     let shortcuts = shortcuts::Service::start(qt.handle(), sounds.clone());
-    let enable_shortcut = shortcuts.enabler();
     let (about, _) = app.window(WindowSpec::from_app(
         "about",
         about::app().windowless().release_gpu_when_closed(),
@@ -145,7 +144,6 @@ fn run() -> Result<ExitCode> {
     .menu(vec![
         TrayItem::action("show-menu", "Show menu"),
         TrayItem::action("hide-menu", "Hide menu"),
-        TrayItem::action("enable-shortcut", "Enable shortcut"),
         TrayItem::action("savepath", "Open savepath"),
         TrayItem::action("configuration", "Configuration"),
         TrayItem::action("about", "About"),
@@ -176,7 +174,6 @@ fn run() -> Result<ExitCode> {
                     }
                 });
             }
-            "enable-shortcut" => enable_shortcut(),
             "configuration" => settings.open(),
             "about" => about.open(),
             "quit" => settings.quit(),

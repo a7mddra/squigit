@@ -6,7 +6,6 @@ use std::io::Write;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
 use std::process::{Child, Command};
-use std::sync::atomic::AtomicBool;
 use std::thread;
 use std::time::Duration;
 
@@ -73,7 +72,7 @@ fn elevate(source: Option<PathBuf>, control: &Control) -> Result<()> {
     }
     ensure!(
         wait(permission.spawn()?, control)?,
-        "Shortcut setup skipped; use Enable shortcut in the tray when you are ready"
+        "Shortcut setup skipped; use Enable shortcut in General settings when you are ready"
     );
     let directory = tempfile::Builder::new()
         .prefix("squigit-shortcut-")
@@ -108,7 +107,7 @@ fn elevate(source: Option<PathBuf>, control: &Control) -> Result<()> {
                 .context("Could not request administrator authorization")?,
             control
         )?,
-        "Administrator setup was cancelled or failed; use Enable shortcut in the tray to retry"
+        "Administrator setup was cancelled or failed; use Enable shortcut in General settings to retry"
     );
     Ok(())
 }
@@ -133,10 +132,7 @@ pub fn command(arguments: &[String]) -> Result<()> {
         "Usage: squigit --shortcut-setup [install|remove|status]"
     );
     let desktop = Desktop::detect()?;
-    let control = Control {
-        stop: AtomicBool::new(false),
-        retry: AtomicBool::new(false),
-    };
+    let control = Control::new();
     match arguments.first().map(String::as_str).unwrap_or("install") {
         "install" => {
             install(&desktop, &control)?;

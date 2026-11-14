@@ -117,7 +117,7 @@ pub(super) fn run(control: &Control, events: &Sender<Event>) -> Result<()> {
         if !CGPreflightListenEventAccess() {
             CGRequestListenEventAccess();
         }
-        ensure!(CGPreflightListenEventAccess(), "Allow Squigit in System Settings > Privacy & Security > Input Monitoring, then use Enable shortcut in the tray");
+        ensure!(CGPreflightListenEventAccess(), "Allow Squigit in System Settings > Privacy & Security > Input Monitoring, then restart Squigit");
         let mut context = Box::new(Context {
             gesture: Gesture::default(),
             events: events.clone(),

@@ -1,6 +1,8 @@
 mod general;
 mod hosting;
 mod pages;
+#[cfg(target_os = "linux")]
+mod shortcut;
 pub(crate) mod ui;
 
 use std::collections::{HashMap, HashSet};
@@ -316,7 +318,10 @@ fn poll(s: &mut App, _now: f64, tx: &mut Tx) -> bool {
             tx.wake_after(DELETE_ARM - gesture.armed.elapsed());
         }
     }
-    changed | s.general.poll() | s.hosting.poll(tx, s.page == Page::ImageHosting)
+    changed
+        | s.general
+            .poll(tx, s.page == Page::General && s.hosting.focused)
+        | s.hosting.poll(tx, s.page == Page::ImageHosting)
 }
 
 pub fn app() -> rune::App<App> {

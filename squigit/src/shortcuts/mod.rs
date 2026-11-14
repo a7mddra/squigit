@@ -18,14 +18,33 @@ use std::sync::{mpsc, Arc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
+pub(crate) use linux::settings::{enable, status, Status};
+
 pub(super) struct Control {
     stop: AtomicBool,
     retry: AtomicBool,
+    #[cfg(target_os = "linux")]
+    status: std::sync::Mutex<Status>,
 }
 
 impl Control {
+    fn new() -> Self {
+        Self {
+            stop: AtomicBool::new(false),
+            retry: AtomicBool::new(true),
+            #[cfg(target_os = "linux")]
+            status: std::sync::Mutex::new(Status::Connecting),
+        }
+    }
+
     fn stopped(&self) -> bool {
         self.stop.load(Ordering::Acquire)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn set_status(&self, status: Status) {
+        *self.status.lock().unwrap() = status;
     }
 }
 
@@ -37,14 +56,21 @@ pub(super) enum Event {
 pub struct Service {
     control: Arc<Control>,
     workers: Vec<JoinHandle<()>>,
+    #[cfg(target_os = "linux")]
+    _settings: Option<zbus::blocking::Connection>,
 }
 
 impl Service {
     pub fn start(menu: squigit_qt::Handle, sounds: crate::audio::Player) -> Self {
-        let control = Arc::new(Control {
-            stop: AtomicBool::new(false),
-            retry: AtomicBool::new(true),
-        });
+        let control = Arc::new(Control::new());
+        #[cfg(target_os = "linux")]
+        let settings = match linux::settings::serve(control.clone()) {
+            Ok(connection) => Some(connection),
+            Err(error) => {
+                eprintln!("[squigit] Could not connect shortcut settings: {error:#}");
+                None
+            }
+        };
         let (sender, receiver) = mpsc::channel();
         let input_control = control.clone();
         let worker = thread::spawn(move || {
@@ -53,7 +79,11 @@ impl Service {
                     thread::sleep(Duration::from_millis(100));
                     continue;
                 }
+                #[cfg(target_os = "linux")]
+                input_control.set_status(Status::Connecting);
                 if let Err(error) = platform::run(&input_control, &sender) {
+                    #[cfg(target_os = "linux")]
+                    input_control.set_status(Status::Disconnected);
                     let _ = sender.send(Event::Action(Action::Hide));
                     let _ = sender.send(Event::Unavailable(format!("{error:#}")));
                 }
@@ -83,18 +113,17 @@ impl Service {
         Self {
             control,
             workers: vec![worker, dispatcher],
+            #[cfg(target_os = "linux")]
+            _settings: settings,
         }
-    }
-
-    pub fn enabler(&self) -> impl Fn() + Send + Sync + 'static {
-        let control = self.control.clone();
-        move || control.retry.store(true, Ordering::Release)
     }
 }
 
 impl Drop for Service {
     fn drop(&mut self) {
         self.control.stop.store(true, Ordering::Release);
+        #[cfg(target_os = "linux")]
+        self.control.set_status(Status::Disconnected);
         for worker in self.workers.drain(..) {
             let _ = worker.join();
         }
@@ -109,7 +138,7 @@ pub fn setup(arguments: &[String]) -> anyhow::Result<()> {
     #[cfg(not(target_os = "linux"))]
     {
         let _ = arguments;
-        anyhow::bail!("Use Enable shortcut in the tray to enable the global shortcut")
+        anyhow::bail!("Shortcut helper setup is only needed on Linux")
     }
 }
 
