@@ -54,9 +54,10 @@ Do not reuse KHotKeys or kded5 integration for Plasma 6.
 
 The installer must own only Squigit's helper files and shortcut entries,
 preserve other extensions and bindings, explain any required logout/login, and
-support removal and upgrade. Installation is per user. A root input daemon,
-raw input-device access, input-group membership, and desktop input reinjection
-are outside this direction.
+support removal and upgrade. The original direction uses per-user installation.
+A system input helper and raw input-device access would expand that scope;
+the proposal below awaits the user's decision. Input-group membership for the
+user and desktop input reinjection remain excluded.
 
 The wheel's center should use the pointer location on each invocation and clamp
 its bounds to that display's work area. Handle negative desktop coordinates,
@@ -69,6 +70,62 @@ probe do not prove Qt window placement or focus behavior.
 Hook callbacks must stay short and enqueue events to the application. Hide the
 wheel on backend disconnect, session lock, permission loss, or shutdown. Do not
 consume unrelated shortcuts or replay input into another application.
+
+## Proposed Linux revision: kernel input helper
+
+Status: proposed after the failed GNOME 46 probe; not implemented or installed.
+The recommendation is to preserve the exact gesture and review a small system
+input helper rather than approximate the missing events through polling.
+
+Linux's [evdev interface](https://docs.kernel.org/input/input.html#evdev) delivers
+timestamped kernel input events to authorized readers. Its
+[key event protocol](https://docs.kernel.org/input/event-codes.html#ev-key)
+distinguishes presses, releases, and repeat. This is a suitable input source to
+prototype for physical keyboard gestures independently of Wayland client focus.
+The helper needs permission to read the device nodes; a tray process running
+continuously does not acquire that permission automatically.
+
+The proposed division of responsibility is:
+
+1. A private Rust helper, `squigit-input`, reads the active seat's keyboard and
+   relevant pointer-button events and recognizes the complete gesture. It
+   observes devices without exclusive grabs or input injection. It emits only
+   fixed show/hide/cancel messages to the authenticated active user's Squigit
+   process. It does not forward keystrokes or record typed text.
+2. Squigit remains an ordinary user application. It owns the wheel, navigation,
+   actions, and helper connection. The system helper cannot execute arbitrary
+   commands or receive arbitrary file paths from clients.
+3. The per-user GNOME extension and Plasma helper provide pointer/display
+   geometry, placement, and activation. Keep any necessary desktop shortcut
+   reservation separate from gesture recognition and validate its interaction
+   with other shortcuts manually.
+
+Onboarding would request administrator authorization to install a root-owned
+helper and systemd service. Installation must not grant the whole application
+or user broad input-group access. The service must restrict input observation
+to an authenticated active, unlocked local session while Squigit is connected,
+and stop observation on disconnect or lock. It must handle seat changes,
+hotplug, multiple keyboards, dropped events, and device loss by cancelling and
+hiding the wheel before accepting a fresh gesture. Service hardening must be
+reviewed against Ubuntu 24.04 and Fedora, including Fedora's SELinux policy.
+
+The implementation would add `crates/squigit-input/`, Linux systemd/installer
+resources under `squigit/resources/input/`, and an authenticated helper client
+in `squigit/src/shortcuts/linux.rs`. Start with a manual Ubuntu 24.04 event and
+cancellation probe before connecting the wheel. Kernel input semantics make
+this route plausible; they do not replace validation of the helper, session
+authorization, native shortcut behavior, or window placement.
+
+If administrator setup is unacceptable, the remaining product choices are to
+relax the Linux gesture to a conventional registered shortcut, or explicitly
+accept sampled modifiers with weaker cancellation and left/right guarantees.
+Neither would meet the original exact-gesture contract unchanged.
+
+The old AT-SPI keystroke-listener interface is not another GNOME 46 solution:
+[GNOME's accessibility documentation](https://gnome.pages.gitlab.gnome.org/at-spi2-core/devel-docs/doc-org.a11y.atspi.DeviceEventListener.html)
+explicitly excludes Wayland support for that interface. Modern portal or
+accessibility APIs need separate version-specific reviews and cannot be
+assumed present on the user's GNOME 46 installation.
 
 ## Ubuntu 24.04 findings
 
