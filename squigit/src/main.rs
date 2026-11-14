@@ -8,6 +8,7 @@ mod image_hosting;
 mod image_search;
 mod notifications;
 mod settings;
+mod shortcuts;
 mod startup;
 mod storage;
 
@@ -38,7 +39,11 @@ fn run() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
         Some("--help" | "-h") => {
-            println!("Squigit\n\nUsage: squigit [OPTION]\n\nNo options: start the tray and persistent Qt menu, initially hidden.\n  --configuration     Open the Rune settings window\n  --about             Open About Squigit\n  --version           Print the application version");
+            println!("Squigit\n\nUsage: squigit [OPTION]\n\nNo options: start the tray and persistent Qt menu, initially hidden.\n  --configuration     Open the Rune settings window\n  --about             Open About Squigit\n  --shortcut-probe    GNOME Wayland feasibility probe: install, listen, status, remove\n  --version           Print the application version");
+            return Ok(ExitCode::SUCCESS);
+        }
+        Some("--shortcut-probe") => {
+            shortcuts::probe(&args[1..])?;
             return Ok(ExitCode::SUCCESS);
         }
         _ => {}

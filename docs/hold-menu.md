@@ -1,0 +1,214 @@
+# Hold-to-show radial menu
+
+## Current milestone
+
+The first milestone is an opt-in GNOME 46 input diagnostic for Ubuntu 24.04
+Wayland. It installs a per-user Shell extension and sends reports to Squigit
+over the session D-Bus. It does not open or reposition the wheel.
+
+The exact gesture has not passed the Linux feasibility gate. Complete this
+manual check before implementing the tray integration, Windows/macOS backends,
+or KDE helper. If the required input events cannot be observed on Ubuntu 24.04
+with a per-user compositor helper, stop and revise the gesture or supported
+platform requirements. Modifier polling is insufficient evidence of success.
+
+## Intended interaction
+
+| Platform        | Hold       | Tap and release while holding |
+| --------------- | ---------- | ----------------------------- |
+| Windows         | Left Shift | Left Windows                  |
+| macOS           | Left Shift | Left Command                  |
+| Ubuntu / Fedora | Left Shift | Left Super                    |
+
+Press Shift first. Press and release the second key within 300 ms. Only its
+release opens the wheel; Shift must remain held. Releasing Shift immediately
+hides the wheel and its center label. Release alone does not activate a petal.
+Hover highlights a petal; click, Enter, or Space activates it.
+
+Any additional key or mouse-button press while arming cancels the gesture until
+Shift is released. Key repeat cannot arm it again. Ordinary shortcuts such as
+Win+Shift+S must not briefly open the wheel, regardless of release order.
+An overlong tap, focus/session loss, lock, helper loss, or cancellation resets
+the gesture. No reopening is allowed until a fresh Shift press.
+
+While the wheel is invoked through this gesture, its retained Shift must not
+reverse Tab navigation. Tab cycles forward and arrows provide both directions.
+The tray's Show menu / Hide menu remain available, including normal Shift+Tab
+behavior for a manually opened menu.
+
+## Platform direction after the gate
+
+| Platform     | Planned integration                                                                       | Current state                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Windows      | Resident Rust keyboard hook, press/release state machine, pointer monitor/work-area query | Pending Ubuntu gate; Windows 10 manual validation planned                      |
+| macOS        | Native event tap for modifier transitions, permission handling, pointer/display query     | Pending Ubuntu gate; best effort, no macOS host available                      |
+| Ubuntu GNOME | Per-user Shell helper installed during onboarding; session D-Bus to resident Rust         | GNOME 46 diagnostic implemented; exact gesture blocked pending manual findings |
+| Fedora GNOME | Shell helper reviewed against each supported GNOME major                                  | Pending Ubuntu gate and Fedora installation                                    |
+| Fedora KDE   | Plasma 6 KWin helper/effect and session D-Bus                                             | Pending Ubuntu gate; ordinary shortcut registration alone is insufficient      |
+
+Detect the distribution from `/etc/os-release`, then the running desktop and
+session. Ubuntu and Fedora are the distribution scope, but desktop/API versions
+determine helper selection. Do not assume every Fedora installation uses GNOME.
+Do not reuse KHotKeys or kded5 integration for Plasma 6.
+
+The installer must own only Squigit's helper files and shortcut entries,
+preserve other extensions and bindings, explain any required logout/login, and
+support removal and upgrade. Installation is per user. A root input daemon,
+raw input-device access, input-group membership, and desktop input reinjection
+are outside this direction.
+
+The wheel's center should use the pointer location on each invocation and clamp
+its bounds to that display's work area. Handle negative desktop coordinates,
+mixed scaling, docks/panels, monitor changes, and the center label together.
+Windows/macOS use their native desktop coordinates with an explicit conversion
+to Qt coordinates. Linux placement comes from the compositor helper. The
+existing capture sidecar uses XWayland; pointer coordinates reported by this
+probe do not prove Qt window placement or focus behavior.
+
+Hook callbacks must stay short and enqueue events to the application. Hide the
+wheel on backend disconnect, session lock, permission loss, or shutdown. Do not
+consume unrelated shortcuts or replay input into another application.
+
+## Ubuntu 24.04 findings
+
+The installed GNOME 46 `Meta-14.gir` has `accelerator-activated` and
+`IGNORE_AUTOREPEAT`, but no `TRIGGER_RELEASE` flag or
+`accelerator-deactivated` signal. A registered shortcut callback alone cannot
+identify the required tap release and final Shift release.
+
+Shell stage signals are not global keyboard monitoring. Mutter routes client
+input and compositor shortcuts before normal Clutter event delivery. A later
+Clutter filter also cannot recover events already consumed by Mutter. See the
+[GNOME maintainer's explanation](https://discourse.gnome.org/t/how-to-bind-modifier-mousebutton-in-gjs/3743/2),
+[GNOME 46 input routing](https://github.com/GNOME/mutter/blob/gnome-46/src/core/events.c),
+and [Clutter filter dispatch](https://github.com/GNOME/mutter/blob/gnome-46/clutter/clutter/clutter-event.c).
+The expected result is incomplete event coverage while a native Wayland client
+has focus. The probe makes that limitation visible on the actual session.
+
+`global.get_pointer()` exposes sampled modifier state and pointer position.
+Shell also provides monitor/work-area geometry. Sampling every 20 ms can miss a tap,
+does not distinguish left/right Shift, and cannot reliably detect another key
+between samples. It must not drive the production recognizer.
+
+The prototype deliberately targets GNOME 46 only. Ubuntu 26 and Fedora need a
+fresh API review and explicit metadata update rather than disabling extension
+version checks or assuming their APIs match.
+
+## Manual validation on Ubuntu 24.04 Wayland
+
+Run from the repository root. Build without starting the application:
+
+```bash
+cargo xtask build --debug
+cargo xtask run -- --shortcut-probe install
+```
+
+The install command writes four files under
+`~/.local/share/gnome-shell/extensions/squigit-shortcut-probe@io.github.a7mddra.squigit`
+(respecting `XDG_DATA_HOME`) and enables only this extension. It uses GNOME's
+installed `gjs` and session D-Bus. If user extensions are globally disabled,
+enable them in GNOME Extensions first. Do not use sudo.
+
+Log out and log back into the Ubuntu Wayland session after installation or a
+helper update. Then inspect and start the probe:
+
+```bash
+cargo xtask run -- --shortcut-probe status
+target/debug/squigit --shortcut-probe listen | tee /tmp/squigit-shortcut-probe.jsonl
+```
+
+The listener runs separately from the tray, so the tray can remain open. No
+wheel appears during this diagnostic. Observation and its temporary native
+accelerator are active only while the listener owns its session bus name.
+Stopping it releases the accelerator and input observers. Locking the session
+also stops observation; unlocking restarts it if the listener is still running.
+
+Perform these checks manually, starting each attempt with all keys released:
+
+1. Focus a native Wayland application such as GNOME Settings. Hold Left Shift,
+   tap Left Super within 300 ms, hold Shift another second, then release it.
+   Repeat with fast taps. Repeat in an XWayland application if available.
+2. Repeat while Shell UI has keyboard focus, such as the Activities search
+   field. This compares Shell input coverage with client input coverage.
+3. Hold the second key longer than 300 ms; release Shift before Super; try
+   Right Shift and Right Super. These must not recognize the chosen gesture.
+4. While arming, press an additional key, or click the mouse. Try an ordinary
+   Shift+Super+letter shortcut and vary the release order. A cancellation must
+   remain in effect until Shift is released.
+5. With a second monitor, move the pointer between displays and repeat. Check
+   the reported monitor and work area, including displays left of the primary
+   and mixed scaling if available.
+6. Lock/unlock the session, stop the listener with Ctrl+C, and restart it. Check
+   that ordinary keyboard behavior remains intact afterward.
+
+Reports are JSON lines:
+
+| Kind                 | Meaning                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `ready`              | API/registration availability; GNOME 46 should report `release_notifications: false`               |
+| `shortcut-pressed`   | Native accelerator fired on press; this is not tap recognition                                     |
+| `input`              | Event observed by `stage` or `filter`; only left modifiers or generic `other` are identified       |
+| `gesture`            | State derived solely from that source's observed events; `open` is diagnostic, not a visible wheel |
+| `sample`             | Polled modifier state, pointer, monitor/work area, focus route, and observed-event counts          |
+| `filter-unavailable` | Clutter filter could not register; its error needs review before interpreting missing events       |
+
+No typed text, individual non-modifier key identities, application titles, or
+screenshots are logged. Focus is classified as `shell`, `wayland-client`, or
+`x11-client`. Pointer coordinates are logged on state or monitor changes rather
+than every mouse movement.
+
+Success requires one usable source to observe the complete ordered gesture,
+its final Shift release, and cancellation inputs while a native Wayland app
+has focus. An `open` report in Shell UI alone is insufficient. Native shortcut
+callbacks plus changing `sample` values are also insufficient. If these are all
+the client-focused run produces, the exact Ubuntu 24.04 gesture remains blocked
+and the full implementation stops at this milestone.
+
+Share the log and whether the native accelerator registered. If no `ready`
+appears, inspect `status`; helper errors can also be found in the session's
+GNOME Shell journal. Lack of a loaded extension must not be mistaken for an
+input-routing result.
+
+After stopping the listener, remove the prototype with:
+
+```bash
+cargo xtask run -- --shortcut-probe remove
+```
+
+Removal deletes only Squigit's four owned files and settings entries. It leaves
+other extension settings intact. If Shell cannot unload it immediately, log out
+and back in.
+
+## Code ownership and remaining milestones
+
+Implemented for this diagnostic:
+
+- `squigit/src/main.rs`: explicit `--shortcut-probe` dispatch before tray startup.
+- `squigit/src/shortcuts.rs`: Linux-only diagnostic entry point.
+- `squigit/src/shortcuts/linux.rs`: distribution/session checks, install/status/
+  remove commands, and bounded session D-Bus report receiver.
+- `squigit/resources/desktop/gnome/{metadata.json,extension.js,gesture.js,setup.js}`:
+  GNOME 46 helper, separate event-source recognizers, and settings installation.
+
+After passing or revising the Ubuntu gate:
+
+1. Replace the diagnostic with the production shortcut service in
+   `shortcuts.rs` and `shortcuts/linux.rs`; add `shortcuts/windows.rs` and
+   `shortcuts/macos.rs`. Wire service lifecycle and failure handling into the
+   resident tray. Add version-reviewed GNOME and Plasma 6 helper resources.
+2. Extend `crates/squigit-qt/src/instance.rs` and the Qt runtime command handler
+   together for positioned show/hide and invocation state. Update the runtime
+   protocol in `AGENTS.md` with the final command contract.
+3. Update `native/qt/src/menu/RadialMenu.{h,cpp}` and the radial QML to apply
+   pointer-relative placement, work-area clamping, immediate dismissal, and
+   retained-Shift keyboard navigation.
+4. Add production helper installation/removal to onboarding and packaging.
+   Replace this probe's diagnostics rather than shipping both integration
+   formats indefinitely.
+5. Ask the user to validate Ubuntu 24.04 Wayland first, Ubuntu 26 after upgrade,
+   Windows 10, then Fedora GNOME/Plasma. Keep macOS explicitly untested until a
+   real macOS run is available; documentation alone cannot confirm operation.
+
+Repository policy allows formatting, compilation, and static diagnostics here.
+No test suite or automated runtime/UI validation is added or run. The agent
+does not install or enable the helper in the user's desktop session.
