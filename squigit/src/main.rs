@@ -143,10 +143,10 @@ fn run() -> Result<ExitCode> {
     .tooltip("Squigit")
     .menu(vec![
         TrayItem::action("show-menu", "Show menu"),
-        TrayItem::action("hide-menu", "Hide menu"),
         TrayItem::action("savepath", "Open savepath"),
         TrayItem::action("configuration", "Configuration"),
-        TrayItem::action("about", "About"),
+        TrayItem::action("about", "About Squigit"),
+        TrayItem::action("hide-menu", "Hide"),
         TrayItem::action("quit", "Quit"),
     ]);
     let menu = qt.handle();

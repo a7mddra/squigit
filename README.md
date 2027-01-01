@@ -2,7 +2,7 @@
 
 Squigit is a screenshot-first desktop proof of concept built with Rust, Rune, and Qt 6. It starts in the system tray with no home page.
 
-- **Show menu** reveals the resident Qt radial menu; **Hide menu** hides it immediately. Arrow keys and Tab cycle petals, Shift+Tab reverses, and Enter or Space activates the selected action. A bundled tick plays when the highlighted petal changes.
+- **Show menu** reveals the resident Qt radial menu; **Hide** hides it immediately. Arrow keys and Tab cycle petals, Shift+Tab reverses, and Enter or Space activates the selected action. A bundled tick plays when the highlighted petal changes.
 - **Snapshot** opens a traditional selection. After release, only the chosen display stays frozen, with a movable, resizable crop and the shared annotation dock. Export writes the annotated crop to `Pictures/squigit`, closes the overlay, and shows the saved-image notification. Its **Export as a copy** submenu action keeps the overlay open and confirms with a check icon, without a notification or sound.
 - **Ask Google** uses the same selection, then shows a floating prompt composer centered at the bottom of the chosen display, layered above the crop. Sending saves the annotated final crop to app data `blob_storage` and closes the overlay. Rust uploads the image through the selected hosting provider in the background, then opens Google AI Mode with the image and prompt in the default browser.
 - **Circle to Search** uses squiggle selection and saves automatically to app data `blob_storage`, without buttons. The overlay closes before the background image upload, then Google Lens opens in the default browser.
