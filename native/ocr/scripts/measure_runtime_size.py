@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 a7mddra
+# Copyright 2027 a7mddra
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
